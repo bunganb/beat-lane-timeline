@@ -50,7 +50,7 @@ namespace BeatLane.Editor
             if (sample)
                 PopulateSample(timeline, lanes);
 
-            var host = new GameObject(title, typeof(PlayableDirector), typeof(AudioSource));
+            var host = new GameObject(title, typeof(PlayableDirector), typeof(AudioSource), typeof(BeatLaneGame));
             Undo.RegisterCreatedObjectUndo(host, "Create Rhythm Chart Director");
             var director = host.GetComponent<PlayableDirector>();
             var speaker = host.GetComponent<AudioSource>();
@@ -63,6 +63,29 @@ namespace BeatLane.Editor
             Selection.activeGameObject = host;
             TimelineEditor.GetOrCreateWindow().SetTimeline(director);
             LanePreview.Open();
+        }
+
+        [MenuItem(Menu + "Add Gameplay to Chart", false, 12)]
+        private static void AddGameplay()
+        {
+            var selected = Selection.activeGameObject;
+            var director = selected ? selected.GetComponent<PlayableDirector>() : null;
+            if (!director)
+                director = TimelineEditor.inspectedDirector;
+            if (!director || !(director.playableAsset is TimelineAsset chart) || Tracks<NoteLane>(chart).Count == 0)
+            {
+                EditorUtility.DisplayDialog("Beat Lane", "Select the Playable Director for a Beat Lane chart.", "OK");
+                return;
+            }
+
+            GetOrAddGameplay(director);
+            Selection.activeGameObject = director.gameObject;
+        }
+
+        internal static BeatLaneGame GetOrAddGameplay(PlayableDirector director)
+        {
+            var game = director.GetComponent<BeatLaneGame>();
+            return game ? game : Undo.AddComponent<BeatLaneGame>(director.gameObject);
         }
 
         private static void PopulateSample(TimelineAsset chart, NoteLane[] lanes)

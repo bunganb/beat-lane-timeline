@@ -2,6 +2,10 @@
 
 Beat Lane is an original Unity Timeline extension for creating and previewing rhythm charts. It uses Unity's Timeline window for the waveform and clip editing, with a dockable preview for the approaching notes.
 
+![Beat Lane development build in Unity Edit mode, showing the docked lane preview, audio waveform, and Tap and Hold clips in Timeline](Documentation~/images/beat-lane-editor.png)
+
+*Chart authoring in the 0.2.0 development build.*
+
 ## Install v0.1.0
 
 Use Unity 6.0 or later and install Git. In Unity, open **Window → Package Manager**, choose **+ → Install package from git URL**, and paste:
@@ -27,7 +31,28 @@ Unity Package Manager resolves the Timeline dependency automatically.
 4. Select a lane and a definition in **Beat Lane**, then click **Add at Playhead**. Clear **Snap new notes** for free placement. You can also create a default note from the lane's Timeline menu and assign its definition in the Inspector.
 5. Move, resize, or duplicate clips in Timeline, and save the chart and scene.
 
-This version supports one constant tempo per chart. The preview reads the Timeline playhead in Edit mode. Tap duration controls the authored clip width. A Tap's hit instant is the clip start.
+Charts support one constant tempo. The preview reads the Timeline playhead in Edit mode. Tap duration controls the authored clip width. A Tap's hit instant is the clip start.
+
+## Play a chart with the 0.2.0 development package
+
+The tagged 0.1.0 release contains authoring and preview. To use gameplay from a local checkout of the development package, open **Package Manager → + → Install package from disk** and select this folder's `package.json`. See the [changelog](CHANGELOG.md) for what is included.
+
+1. In **Edit → Project Settings → Player → Other Settings**, set **Active Input Handling** to **Input System Package (New)** or **Both** and restart Unity if asked.
+2. Right-click a note lane in Timeline and choose **Beat Lane → Input Settings**, or open the **Input** tab in the Beat Lane window. If the chart does not have gameplay yet, click **Enable Gameplay**. Save the scene.
+3. Press Unity's main **Play** button. Hit the lanes from left to right with **D, F, J, K**, click with the left mouse button, or touch a lane on the Game view. Hold the same button or finger on a Hold until its tail reaches the gold line. Touch supports multiple fingers at once.
+4. In the **Input** tab, change each lane's assigned key or enable and disable devices. Expand **Timing** to adjust the hit windows and **Input Offset Ms**. Click or tap **Play / Restart** in the Game view to start over. **R** also restarts if it is unassigned to a lane.
+
+Keep one active Audio Listener in the scene, typically on the main camera. The keyboard list follows the order of unmuted note lanes in Timeline. Add more keys to the list if you add more lanes. Use the Game view's device simulation or a device build to try touch input.
+
+## Use your own lane, note, and effect assets
+
+1. Open a chart's **Playable Director**. In **Beat Lane → Scene**, click **Enable Gameplay** if offered. Click **Create Missing Lane Views** for a default layout, or drag the **Lane View** prefab from **Packages → Beat Lane Timeline → Runtime → Prefabs** into the scene and assign each instance to a track. You can also open this tab by right-clicking a note lane in Timeline and choosing **Beat Lane → Scene Bindings**.
+2. Set **Lane Camera** or use a camera tagged MainCamera. The default lane prefab is designed for an orthographic 2D camera. Arrange its **Spawn Point** and **Hit Point** in Scene view and shape the **Box Collider 2D** to cover the area players can click or touch. Keep the collider on the XY plane.
+3. Assign your imported sprites to the **Lane Art** and **Target Art** renderers and size those child objects in Scene view. Assign any optional **Press Effect** prefab on the **Lane View** itself. That effect runs on a lane press even when no note is hit.
+4. Select a **Note Definition** used by your chart and assign its **Scene Sprites** and **Scene Effects**. Tap uses a single sprite and hit effect. Hold uses head, body, and tail sprites, with optional start, loop, and completion effects. Use a repeatable body design if you want the texture to look consistent as it stretches. Configure particle one-shots to use the same lifetime as the **One-shot Seconds** field and leave pooled effect cleanup to Beat Lane.
+5. Set a key for each binding in **Beat Lane → Input**, then save the scene. A bound key follows its track even if the track is reordered.
+
+Press Play to see the scene visuals and effects. Tracks without a scene binding retain the Game view overlay. Every sprite and effect slot is optional. The editor's Timeline preview still uses the chart graphics.
 
 ## Contribute
 

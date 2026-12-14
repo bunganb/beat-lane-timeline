@@ -1,5 +1,5 @@
 {
   "name": "BeatLane.Timeline",
   "rootNamespace": "BeatLane",
-  "references": ["Unity.Timeline"]
+  "references": ["Unity.Timeline", "Unity.InputSystem"]
 }

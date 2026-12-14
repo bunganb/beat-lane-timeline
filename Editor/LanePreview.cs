@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Timeline;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Playables;
 using UnityEngine.Timeline;
 
 namespace BeatLane.Editor
 {
-    public sealed class LanePreview : EditorWindow
+    public sealed partial class LanePreview : EditorWindow
     {
         private const double Approach = 2;
         private static readonly Color Surface = new Color32(19, 24, 33, 255);
@@ -15,6 +17,7 @@ namespace BeatLane.Editor
         private static readonly Color LaneB = new Color32(34, 43, 57, 255);
         private static readonly Color Target = new Color32(255, 199, 106, 255);
         private static readonly List<LanePreview> Windows = new List<LanePreview>();
+        private static readonly string[] Tabs = { "Preview", "Input", "Scene" };
 
         private sealed class Lane
         {
@@ -32,13 +35,32 @@ namespace BeatLane.Editor
         private bool placeOnGrid = true;
         private string[] laneNames = Array.Empty<string>();
         private TempoTrack tempo;
+        [SerializeField] private int tab;
+        private Vector2 inputScroll;
+        private bool showTiming;
+        private BeatLaneGame inputTarget;
+        private SerializedObject inputSettings;
 
         [MenuItem("Tools/Beat Lane/Lane Preview", false, 20)]
-        public static void Open()
+        public static void Open() => ShowWindow();
+
+        internal static void OpenInput() => OpenTab(1);
+        internal static void OpenScene() => OpenTab(2);
+
+        private static void OpenTab(int index)
+        {
+            var window = ShowWindow();
+            window.tab = index;
+            window.Focus();
+            window.Repaint();
+        }
+
+        private static LanePreview ShowWindow()
         {
             var window = GetWindow<LanePreview>("Beat Lane");
             window.minSize = new Vector2(290, 245);
             window.Show();
+            return window;
         }
 
         internal static void InvalidateOpenWindows()
@@ -63,6 +85,7 @@ namespace BeatLane.Editor
             ObjectChangeEvents.changesPublished -= OnObjectChanges;
             EditorApplication.projectChanged -= Invalidate;
             EditorApplication.update -= PollTimeline;
+            BindInput(null);
         }
 
         private void OnObjectChanges(ref ObjectChangeEventStream stream)
@@ -123,7 +146,12 @@ namespace BeatLane.Editor
         {
             if (dirty && Event.current.type == EventType.Layout)
                 Rebuild();
-            EditorGUILayout.LabelField("Lane Preview", EditorStyles.boldLabel);
+            int selectedTab = GUILayout.Toolbar(tab, Tabs, EditorStyles.toolbarButton);
+            if (selectedTab != tab)
+            {
+                tab = selectedTab;
+                GUIUtility.ExitGUI();
+            }
             if (lanes.Count == 0)
             {
                 EditorGUILayout.HelpBox("Open a Timeline with Beat Lane note tracks.", MessageType.Info);
@@ -131,6 +159,12 @@ namespace BeatLane.Editor
             }
 
             var director = TimelineEditor.inspectedDirector;
+            if (tab != 0)
+            {
+                DrawGameplaySettings(director, tab == 2);
+                return;
+            }
+
             if (!director)
                 EditorGUILayout.HelpBox("Select the chart's Playable Director to follow its playhead.", MessageType.Info);
 
@@ -149,6 +183,125 @@ namespace BeatLane.Editor
             Rect area = GUILayoutUtility.GetRect(0, 94, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
             if (Event.current.type == EventType.Repaint)
                 DrawLanes(area, director ? director.time : 0);
+        }
+
+        private void BindInput(BeatLaneGame target)
+        {
+            if (target ? target == inputTarget && inputSettings != null : inputSettings == null)
+                return;
+            inputSettings?.Dispose();
+            inputTarget = target;
+            inputSettings = target ? new SerializedObject(target) : null;
+        }
+
+        private void DrawGameplaySettings(PlayableDirector director, bool scene)
+        {
+            BeatLaneGame game = director ? director.GetComponent<BeatLaneGame>() : null;
+            BindInput(game);
+            if (!director)
+            {
+                EditorGUILayout.HelpBox("Select the chart's Playable Director in the Hierarchy to edit its gameplay settings.",
+                    MessageType.Info);
+                return;
+            }
+
+            if (scene)
+            {
+                DrawSceneBindings(game);
+                return;
+            }
+
+            EditorGUILayout.LabelField(director.gameObject.name, EditorStyles.boldLabel);
+            if (!game)
+            {
+                using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                    if (GUILayout.Button("Enable Gameplay"))
+                    {
+                        ChartCommands.GetOrAddGameplay(director);
+                        GUIUtility.ExitGUI();
+                    }
+                return;
+            }
+
+#if !ENABLE_INPUT_SYSTEM
+            EditorGUILayout.HelpBox("Set Active Input Handling to Input System Package (New) or Both.",
+                MessageType.Warning);
+            if (GUILayout.Button("Open Player Settings"))
+                SettingsService.OpenProjectSettings("Project/Player");
+#endif
+            using (var scroll = new EditorGUILayout.ScrollViewScope(inputScroll))
+            {
+                inputScroll = scroll.scrollPosition;
+                using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                    DrawInputFields();
+            }
+        }
+
+        private void DrawInputFields()
+        {
+            inputSettings.Update();
+            var keyboard = inputSettings.FindProperty("keyboard");
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
+            {
+                keyboard.boolValue = GUILayout.Toggle(keyboard.boolValue, "Keyboard");
+                var mouse = inputSettings.FindProperty("mouse");
+                mouse.boolValue = GUILayout.Toggle(mouse.boolValue, "Mouse");
+                var touch = inputSettings.FindProperty("touch");
+                touch.boolValue = GUILayout.Toggle(touch.boolValue, "Touch");
+            }
+
+            if (keyboard.boolValue)
+            {
+                EditorGUILayout.LabelField("Lane Keys", EditorStyles.boldLabel);
+                var keys = inputSettings.FindProperty("laneKeys");
+                int slot = 0;
+                foreach (var lane in lanes)
+                {
+                    if (lane.Track.mutedInHierarchy)
+                        continue;
+                    var binding = FindBinding(inputSettings.FindProperty("laneBindings"), lane.Track);
+                    if (binding != null && binding.FindPropertyRelative("view").objectReferenceValue is LaneView view &&
+                        view && view.IsConfigured)
+                        DrawBoundKey(binding.FindPropertyRelative("key"), lane.Name);
+                    else
+                        DrawLaneKey(keys, slot, lane.Name);
+                    slot++;
+                }
+            }
+
+            EditorGUILayout.PropertyField(inputSettings.FindProperty("playOnStart"), new GUIContent("Play on Start"));
+            showTiming = EditorGUILayout.Foldout(showTiming, "Timing", true);
+            if (showTiming)
+            {
+                EditorGUILayout.PropertyField(inputSettings.FindProperty("perfectWindow"));
+                EditorGUILayout.PropertyField(inputSettings.FindProperty("hitWindow"));
+                EditorGUILayout.PropertyField(inputSettings.FindProperty("inputOffsetMs"));
+            }
+            inputSettings.ApplyModifiedProperties();
+        }
+
+        private static void DrawLaneKey(SerializedProperty keys, int slot, GUIContent label)
+        {
+            Key current = slot < keys.arraySize ? (Key)keys.GetArrayElementAtIndex(slot).intValue : Key.None;
+            var next = (Key)EditorGUILayout.EnumPopup(label, current);
+            if (next == current)
+                return;
+            int previousSize = keys.arraySize;
+            if (slot >= previousSize)
+            {
+                keys.arraySize = slot + 1;
+                for (int i = previousSize; i < slot; i++)
+                    keys.GetArrayElementAtIndex(i).intValue = (int)Key.None;
+            }
+            keys.GetArrayElementAtIndex(slot).intValue = (int)next;
+        }
+
+        private static void DrawBoundKey(SerializedProperty key, GUIContent label)
+        {
+            var current = (Key)key.intValue;
+            var next = (Key)EditorGUILayout.EnumPopup(label, current);
+            if (next != current)
+                key.intValue = (int)next;
         }
 
         private void InsertNote(double time)
