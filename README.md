@@ -2,6 +2,10 @@
 
 Beat Lane is an original Unity Timeline extension for creating and previewing rhythm charts. It uses Unity's Timeline window for the waveform and clip editing, with a dockable preview for the approaching notes.
 
+![Beat Lane development build in Unity Edit mode, showing the docked lane preview, audio waveform, and Tap and Hold clips in Timeline](Documentation~/images/beat-lane-editor.png)
+
+*Chart authoring in the 0.2.0 development build.*
+
 ## Install v0.1.0
 
 Use Unity 6.0 or later and install Git. In Unity, open **Window → Package Manager**, choose **+ → Install package from git URL**, and paste:
