@@ -32,8 +32,3 @@ This version supports one constant tempo per chart. The preview reads the Timeli
 ## Contribute
 
 Fork the repository and open a pull request against `main`. The repository owner reviews contributions and publishes release tags.
-
-## References
-
-- [Rhythm Timeline Asset documentation](https://dypsloom.com/Documentation/RhythmTimeline/RhythmTimelineAsset/)
-- [Unity Timeline customization samples](https://docs.unity3d.com/Packages/com.unity.timeline@1.8/manual/samp-custom-samples.html)
