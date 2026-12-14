@@ -1,6 +1,6 @@
 {
   "name": "BeatLane.Timeline.Editor",
   "rootNamespace": "BeatLane.Editor",
-  "references": ["BeatLane.Timeline", "Unity.Timeline", "Unity.Timeline.Editor"],
+  "references": ["BeatLane.Timeline", "Unity.Timeline", "Unity.Timeline.Editor", "Unity.InputSystem"],
   "includePlatforms": ["Editor"]
 }
